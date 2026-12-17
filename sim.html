@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Mô phỏng · SUMO 3D</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three/three.module.js", "three/addons/": "./vendor/three/addons/" } }
+  </script>
+</head>
+<body class="sim">
+  <header class="topbar">
+    <a class="logo" href="index.html"><b>SUMO</b><i>//</i>3D</a>
+    <span class="title">Robot sumo 20×20 cm · mô phỏng linh kiện</span>
+    <a class="navlink" href="index.html">← Trang chủ</a>
+  </header>
+
+  <div class="layout" id="layout">
+    <div class="viewport" id="viewport">
+      <canvas id="view" role="img" aria-label="Mô hình 3D robot sumo: kéo để xoay, cuộn để phóng to, bấm vào linh kiện để xem thông số"></canvas>
+      <div class="toolbar">
+        <label>Tháo rời <input type="range" id="explode" min="0" max="100" value="0" aria-label="Mức tháo rời" /> <output id="explodeVal">0%</output></label>
+        <button class="icon" id="reset" title="Đặt lại góc nhìn">⟲ Góc nhìn</button>
+      </div>
+      <div class="hoverlabel" id="hoverlabel"></div>
+      <div class="status" id="status" aria-live="polite"></div>
+      <div class="countdown" id="countdown" aria-live="assertive"></div>
+      <div class="startbox">
+        <button class="startbtn" id="startBtn" aria-label="Nút START: nhấn rồi nhả để chạy"><span>START</span></button>
+        <small id="startHint">nhấn &amp; nhả</small>
+      </div>
+      <div class="hint">Kéo để xoay · cuộn để zoom · bấm vào linh kiện</div>
+      <div class="chips" id="chips"></div>
+    </div>
+
+    <aside class="panel">
+      <div class="tabs" role="tablist">
+        <button class="on" data-tab="datasheet" role="tab">Datasheet</button>
+        <button data-tab="wiring" role="tab">Nối dây</button>
+      </div>
+      <div class="tabpane on" id="tab-datasheet"></div>
+      <div class="tabpane" id="tab-wiring">
+        <div class="legend" id="legend"></div>
+        <div id="wiring"></div>
+        <p class="wiring-note">Rê chuột lên dây để xem chú thích · bấm khối để chọn linh kiện.</p>
+      </div>
+    </aside>
+  </div>
+
+  <script type="module" src="js/sim.js"></script>
+</body>
+</html>

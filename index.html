@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SUMO 3D · Robot sumo 20×20 cm từng linh kiện</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three/three.module.js", "three/addons/": "./vendor/three/addons/" } }
+  </script>
+</head>
+<body class="home">
+  <div class="progress" id="progress"></div>
+  <header class="topbar">
+    <a class="logo" href="index.html"><b>SUMO</b><i>//</i>3D</a>
+    <a class="navlink" href="sim.html">Mô phỏng →</a>
+  </header>
+
+  <div class="depth" aria-hidden="true"></div>
+  <div class="vignette" aria-hidden="true"></div>
+  <canvas id="bg" role="img" aria-label="Mô hình 3D robot sumo trên bàn kỹ thuật, tự tháo rời theo từng chương khi cuộn trang"></canvas>
+
+  <main id="story">
+    <section class="hero" data-step="0">
+      <div class="glass">
+        <span class="tag red">Robot sumo · hạng 3 kg</span>
+        <h1><span class="c">20×20</span> cm<br />từng <span class="r">linh kiện</span></h1>
+        <p>Robot nằm trên bàn kỹ thuật. Cuộn để tháo rời và xem vai trò, thông số của từng bộ phận.</p>
+        <div class="scroll-hint">Cuộn xuống</div>
+      </div>
+    </section>
+    <!-- các chương linh kiện được chèn bằng JS -->
+    <section class="final" data-step="last">
+      <div class="glass">
+      <span class="tag">Đủ 12 linh kiện</span>
+      <h2>Ráp lại &amp; vào mô phỏng</h2>
+      <p>Xoay, tháo rời, xem datasheet và sơ đồ nối dây.</p>
+      <div class="stats">
+        <div><b>20×20</b><span>cm khung</span></div>
+        <div><b>≤ 3 kg</b><span>khối lượng</span></div>
+        <div><b>11,1 V</b><span>pin LiPo 3S</span></div>
+      </div>
+      <a class="btn" href="sim.html">Vào mô phỏng <span aria-hidden="true">→</span></a>
+      </div>
+    </section>
+  </main>
+
+  <nav class="dots" id="dots" aria-label="Chuyển phần"></nav>
+
+  <script type="module" src="js/home.js"></script>
+</body>
+</html>
