@@ -43,6 +43,17 @@ function setSlider(v) {
 slider.addEventListener('input', () => setSlider(+slider.value));
 setSlider(0);
 
+// Vỏ: tự đóng khi lắp kín, tự mở khi tháo rời / chọn linh kiện; nút để mở hẳn
+const shellBtn = document.getElementById('shellBtn');
+let shellOpen = false;
+function setShellOpen(v) {
+  shellOpen = v;
+  robot.setShell(v ? 1 : null);
+  shellBtn.textContent = v ? 'Đóng vỏ' : 'Mở vỏ';
+  shellBtn.setAttribute('aria-pressed', v);
+}
+shellBtn.onclick = () => setShellOpen(!shellOpen);
+
 document.getElementById('reset').onclick = () => {
   stopMatch();
   Object.assign(pose, { x: 0, z: 0, h: 0 });
@@ -249,6 +260,7 @@ function startCountdown() {
   match.state = 'count';
   select(null, { moveCamera: false });
   setSlider(0);
+  setShellOpen(false);
   slider.disabled = true;
   startBtn.classList.add('run');
   startBtn.querySelector('span').textContent = 'DỪNG';
@@ -352,4 +364,5 @@ function frame() {
 renderDatasheet();
 const initial = location.hash.slice(1);
 if (PART_BY_ID[initial]) select(initial);
+else if (initial === 'wiring') setTab('wiring');
 frame();

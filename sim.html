@@ -5,13 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Mô phỏng · SUMO 3D</title>
   <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/minimal.css" />
   <script type="importmap">
     { "imports": { "three": "./vendor/three/three.module.js", "three/addons/": "./vendor/three/addons/" } }
   </script>
 </head>
-<body class="sim">
+<body class="sim min">
   <header class="topbar">
-    <a class="logo" href="index.html"><b>SUMO</b><i>//</i>3D</a>
+    <a class="logo" href="index.html">Sumo3D</a>
     <span class="title">Robot sumo 20×20 cm · mô phỏng linh kiện</span>
     <a class="navlink" href="index.html">← Trang chủ</a>
   </header>
@@ -21,6 +22,7 @@
       <canvas id="view" role="img" aria-label="Mô hình 3D robot sumo: kéo để xoay, cuộn để phóng to, bấm vào linh kiện để xem thông số"></canvas>
       <div class="toolbar">
         <label>Tháo rời <input type="range" id="explode" min="0" max="100" value="0" aria-label="Mức tháo rời" /> <output id="explodeVal">0%</output></label>
+        <button class="icon" id="shellBtn" title="Mở / đóng vỏ robot" aria-pressed="false">Mở vỏ</button>
         <button class="icon" id="reset" title="Đặt lại góc nhìn">⟲ Góc nhìn</button>
       </div>
       <div class="hoverlabel" id="hoverlabel"></div>

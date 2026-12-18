@@ -3,45 +3,62 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>SUMO 3D · Robot sumo 20×20 cm từng linh kiện</title>
+  <title>Sumo3D · Robot sumo 20×20 cm</title>
   <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/minimal.css" />
   <script type="importmap">
     { "imports": { "three": "./vendor/three/three.module.js", "three/addons/": "./vendor/three/addons/" } }
   </script>
 </head>
-<body class="home">
+<body class="home min">
   <div class="progress" id="progress"></div>
   <header class="topbar">
-    <a class="logo" href="index.html"><b>SUMO</b><i>//</i>3D</a>
-    <a class="navlink" href="sim.html">Mô phỏng →</a>
+    <a class="logo" href="index.html">Sumo3D</a>
+    <nav class="menu" aria-label="Chính">
+      <a href="#c1">Linh kiện</a>
+      <a href="sim.html">Mô phỏng</a>
+      <a href="sim.html#wiring">Nối dây</a>
+    </nav>
+    <a class="pill" href="sim.html">Mô phỏng</a>
   </header>
 
-  <div class="depth" aria-hidden="true"></div>
-  <div class="vignette" aria-hidden="true"></div>
-  <canvas id="bg" role="img" aria-label="Mô hình 3D robot sumo trên bàn kỹ thuật, tự tháo rời theo từng chương khi cuộn trang"></canvas>
+  <div class="halo" id="halo" aria-hidden="true"></div>
+  <canvas id="bg" role="img" aria-label="Mô hình 3D robot sumo, tự tháo rời theo từng phần khi cuộn trang"></canvas>
 
   <main id="story">
     <section class="hero" data-step="0">
-      <div class="glass">
-        <span class="tag red">Robot sumo · hạng 3 kg</span>
-        <h1><span class="c">20×20</span> cm<br />từng <span class="r">linh kiện</span></h1>
-        <p>Robot nằm trên bàn kỹ thuật. Cuộn để tháo rời và xem vai trò, thông số của từng bộ phận.</p>
-        <div class="scroll-hint">Cuộn xuống</div>
+      <div class="hero-left">
+        <h1>Robot<br />Sumo<br />20×20</h1>
+        <p>Hạng 3 kg, ráp từ 12 linh kiện phổ thông.</p>
+        <div class="actions">
+          <a class="btn-dark" href="sim.html">Vào mô phỏng</a>
+          <a class="btn-round" href="#c1" aria-label="Xem từng linh kiện">
+            <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 1.5v9l7.5-4.5z" fill="currentColor"/></svg>
+          </a>
+        </div>
+      </div>
+
+      <ul class="hero-list">
+        <li><b>Khung 20×20</b><span>Mica 2 tầng, xẻng thép</span></li>
+        <li><b>GA25-370 ×2</b><span>280 rpm, bánh 65 mm</span></li>
+        <li><b>Arduino Nano</b><span>L298N, 4 cảm biến</span></li>
+      </ul>
+
+      <div class="hero-foot">
+        <a class="scroll" href="#c1"><i aria-hidden="true"></i>Cuộn xuống</a>
+        <p>Cuộn để tháo rời robot và xem từng bộ phận.</p>
+        <a class="more" href="sim.html">Khám phá <span aria-hidden="true">⟶</span></a>
       </div>
     </section>
     <!-- các chương linh kiện được chèn bằng JS -->
     <section class="final" data-step="last">
-      <div class="glass">
-      <span class="tag">Đủ 12 linh kiện</span>
-      <h2>Ráp lại &amp; vào mô phỏng</h2>
-      <p>Xoay, tháo rời, xem datasheet và sơ đồ nối dây.</p>
+      <h2>Ráp lại &amp;<br />vào trận</h2>
       <div class="stats">
-        <div><b>20×20</b><span>cm khung</span></div>
-        <div><b>≤ 3 kg</b><span>khối lượng</span></div>
-        <div><b>11,1 V</b><span>pin LiPo 3S</span></div>
+        <div><b>20×20</b><span>cm</span></div>
+        <div><b>3 kg</b><span>tối đa</span></div>
+        <div><b>11,1 V</b><span>LiPo 3S</span></div>
       </div>
-      <a class="btn" href="sim.html">Vào mô phỏng <span aria-hidden="true">→</span></a>
-      </div>
+      <a class="btn-dark" href="sim.html">Vào mô phỏng</a>
     </section>
   </main>
 

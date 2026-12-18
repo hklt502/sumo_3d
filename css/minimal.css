@@ -1,0 +1,172 @@
+/* =====================================================================
+   Phong cách tối giản: nền xám rất nhạt, chữ đen hình học, nút viên thuốc,
+   nhiều khoảng trắng. Cyan / đỏ chỉ còn là điểm nhấn nhỏ.
+   Nạp SAU style.css; mọi luật đều gắn body.min để thắng luật cũ.
+   ===================================================================== */
+@import url('https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;500;600;700&display=swap');
+
+body.min {
+  --bg: #f3f4f6;
+  --bg2: #ffffff;
+  --card: #ffffff;
+  --line: rgba(17, 17, 17, 0.08);
+  --text: #111111;
+  --muted: #8b9099;
+  --radius: 24px;
+  --shadow: 0 30px 60px -30px rgba(17, 24, 39, 0.18), 0 2px 6px rgba(17, 24, 39, 0.04);
+  --font: 'Lexend', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono: 'Lexend', ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font);
+  background: var(--bg);
+  background-image: none;
+  color: var(--text);
+  font-weight: 400;
+  -webkit-font-smoothing: antialiased;
+}
+body.min .gridbg { background-color: #fafafa; }
+
+/* ---------- Thanh trên ---------- */
+body.min .topbar {
+  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
+  padding: 22px 6vw; background: none;
+}
+body.min .logo { font-weight: 700; font-size: 22px; letter-spacing: -0.02em; color: var(--text); }
+body.min .menu { display: flex; gap: 40px; }
+body.min .menu a { text-decoration: none; font-size: 14px; font-weight: 500; color: var(--text); opacity: .75; transition: opacity .2s; }
+body.min .menu a:hover { opacity: 1; }
+body.min .pill {
+  justify-self: end; text-decoration: none; font-size: 14px; font-weight: 500;
+  padding: 12px 30px; border-radius: 999px; background: #fff; color: var(--text);
+  box-shadow: 0 10px 30px -12px rgba(17, 24, 39, .2);
+  transition: transform .2s, box-shadow .2s;
+}
+body.min .pill:hover { transform: translateY(-1px); box-shadow: 0 14px 34px -12px rgba(17, 24, 39, .28); }
+body.min .progress { height: 2px; background: var(--text); }
+
+/* ---------- Nút ---------- */
+body.min .btn-dark {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 52px; padding: 0 34px; border-radius: 999px; text-decoration: none;
+  background: var(--text); color: #fff; font-size: 15px; font-weight: 500;
+  transition: transform .2s, background .2s;
+}
+body.min .btn-dark:hover { transform: translateY(-2px); background: #000; }
+body.min .btn-round {
+  display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%;
+  background: #fff; color: var(--text); box-shadow: 0 10px 30px -12px rgba(17, 24, 39, .25);
+  transition: transform .2s;
+}
+body.min .btn-round:hover { transform: scale(1.06); }
+body.min .more { display: inline-flex; align-items: center; gap: 18px; text-decoration: none; font-size: 13px; color: var(--muted); font-weight: 400; min-height: 44px; }
+body.min .more span { color: var(--text); font-size: 22px; transition: transform .2s; }
+body.min .more:hover { color: var(--text); }
+body.min .more:hover span { transform: translateX(4px); }
+
+/* ---------- Nền 3D: vòng tròn trắng sau robot ---------- */
+body.min .halo {
+  position: fixed; left: 53%; top: 50%; z-index: 0; pointer-events: none;
+  width: min(62vh, 44vw); aspect-ratio: 1; border-radius: 50%;
+  background: #fff; transform: translate(-50%, -50%);
+}
+body.min #bg { z-index: 1; }
+body.min main { z-index: 2; }
+
+/* ---------- Hero ---------- */
+body.min .hero {
+  position: relative; display: grid; align-items: center !important;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: 1fr auto;
+  padding: 90px 6vw 36px !important; min-height: 100vh;
+}
+body.min .hero-left { grid-column: 1; grid-row: 1; max-width: 420px; }
+body.min .hero h1 {
+  margin: 0 0 26px; font-size: clamp(48px, 6.6vw, 104px); line-height: 1.02;
+  font-weight: 600; letter-spacing: -0.035em; color: var(--text); text-shadow: none;
+}
+body.min .hero p { margin: 0 0 36px; max-width: 300px; font-size: 14px; line-height: 1.7; color: var(--muted); text-shadow: none; }
+body.min .actions { display: flex; align-items: center; gap: 26px; }
+
+body.min .hero-list { grid-column: 2; grid-row: 1; justify-self: end; list-style: none; margin: 0; padding: 0; width: 220px; }
+body.min .hero-list li { display: block; padding: 26px 0; border-bottom: 1px solid var(--line); }
+body.min .hero-list li:last-child { border-bottom: 0; }
+body.min .hero-list b { display: block; font-size: 17px; font-weight: 500; margin-bottom: 6px; }
+body.min .hero-list span { display: block; font-size: 12px; color: var(--muted); line-height: 1.5; }
+
+body.min .hero-foot {
+  grid-column: 1 / -1; grid-row: 2; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 24px;
+}
+body.min .hero-foot p { margin: 0; max-width: 320px; font-size: 12px; line-height: 1.7; color: var(--text); opacity: .8; }
+body.min .hero-foot .more { justify-self: end; }
+body.min .scroll { display: inline-flex; align-items: center; gap: 12px; font-size: 11px; color: var(--muted); text-decoration: none; min-height: 44px; }
+body.min .scroll i { width: 16px; height: 26px; border: 1.5px solid var(--text); border-radius: 10px; position: relative; }
+body.min .scroll i::after { content: ''; position: absolute; left: 50%; top: 5px; width: 2px; height: 5px; margin-left: -1px; border-radius: 2px; background: var(--text); animation: wheel 1.6s infinite; }
+@keyframes wheel { 0% { opacity: 1; transform: none; } 80% { opacity: 0; transform: translateY(8px); } 100% { opacity: 0; } }
+
+/* ---------- Thẻ chương ---------- */
+body.min .chapter { padding: 0 6vw; }
+body.min .card {
+  width: min(360px, 88vw); padding: 30px; border: 0; border-radius: var(--radius);
+  background: #fff; box-shadow: var(--shadow); backdrop-filter: none;
+}
+body.min .card .num { float: none; display: block; font-size: 12px; font-weight: 500; color: var(--muted); letter-spacing: .04em; }
+body.min .card h2 { margin: 10px 0 10px; font-size: 30px; font-weight: 600; letter-spacing: -0.025em; line-height: 1.1; }
+body.min .card p { margin: 0 0 20px; font-size: 14px; line-height: 1.65; color: var(--muted); }
+body.min .card .photo { margin: 0 0 18px; }
+body.min .card .photo .imgs { border-radius: 16px; background: var(--bg); }
+body.min .card .photo figcaption { font-size: 10px; color: #b0b4bb; margin-top: 6px; }
+body.min .card .photo figcaption a { text-decoration: none; }
+body.min .card .photo figcaption a:hover { color: var(--text); }
+
+body.min .specs { display: block; background: none; border: 0; border-radius: 0; }
+body.min .specs li { padding: 12px 0; background: none; border-bottom: 1px solid var(--line); font-size: 13px; }
+body.min .specs li:first-child { border-top: 1px solid var(--line); }
+body.min .specs li span { color: var(--muted); }
+body.min .specs li b { font-weight: 500; font-size: 13px; }
+body.min .card .more { margin-top: 14px; }
+
+/* ---------- Phần kết ---------- */
+body.min .final { flex-direction: column; justify-content: center !important; align-items: flex-start; text-align: left; padding: 0 6vw !important; }
+body.min .final h2 { margin: 0 0 34px; font-size: clamp(44px, 6vw, 96px); font-weight: 600; line-height: 1.02; letter-spacing: -0.035em; text-shadow: none; }
+body.min .final .stats { justify-content: flex-start; gap: 0; margin: 0 0 40px; }
+body.min .final .stats div { min-width: 0; padding: 0 34px 0 0; margin-right: 34px; border: 0; border-right: 1px solid var(--line); border-radius: 0; background: none; box-shadow: none; }
+body.min .final .stats div:last-child { border-right: 0; margin-right: 0; }
+body.min .final .stats b, body.min .final .stats div:nth-child(n) b { font-size: 26px; font-weight: 500; color: var(--text); letter-spacing: -0.02em; }
+body.min .final .stats span { font-size: 12px; color: var(--muted); }
+
+/* ---------- Chấm chuyển phần ---------- */
+body.min .dots { right: 2vw; }
+body.min .dots button::before { width: 6px; height: 6px; border: 0; background: #c9ccd1; }
+body.min .dots button:hover::before { background: var(--text); }
+body.min .dots button.on::before, body.min .dots button:last-child.on::before { width: 6px; height: 22px; background: var(--text); }
+
+body.min :focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
+
+/* ---------- Màn hình hẹp ---------- */
+@media (max-width: 900px) {
+  body.min .menu { display: none; }
+  body.min .topbar { grid-template-columns: 1fr auto; padding: 16px 5vw; }
+}
+@media (max-width: 720px) {
+  body.min .halo { left: 50%; top: 52%; width: 78vw; }
+  body.min .hero { grid-template-columns: 1fr; grid-template-rows: auto 1fr auto; padding: 84px 6vw 28px !important; }
+  body.min .hero-left { grid-row: 1; }
+  body.min .hero h1 { font-size: 52px; margin-bottom: 14px; }
+  body.min .hero p { margin-bottom: 0; }
+  body.min .hero .actions { position: absolute; left: 6vw; bottom: 84px; }
+  body.min .hero-list { display: none; }
+  body.min .hero-foot { grid-row: 3; grid-template-columns: 1fr auto; }
+  body.min .hero-foot p { display: none; }
+  body.min .card { padding: 22px; }
+  body.min .card h2 { font-size: 24px; }
+  body.min .card p { margin-bottom: 14px; }
+  body.min .specs li { padding: 9px 0; }
+  body.min .card .more { margin-top: 6px; }
+  body.min .final { justify-content: flex-end !important; padding-bottom: 10vh !important; }
+  body.min .final .stats div { padding-right: 18px; margin-right: 18px; }
+}
+
+/* ---------- Trang mô phỏng: cùng font & tông ---------- */
+body.min.sim .topbar { display: flex; padding: 12px 18px; background: #fff; border-bottom: 1px solid var(--line); }
+body.min.sim .logo { font-size: 18px; }
+body.min.sim .panel { background: #fff; }
+body.min.sim .chip.on { background: var(--text); border-color: var(--text); }
+body.min.sim .tabs button.on { border-color: var(--text); }

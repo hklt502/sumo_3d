@@ -2,6 +2,8 @@
 // Trục: x = trái/phải, y = lên, z = phía trước (xẻng ở +z).
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { decal, decalMat } from './textures.js';
 import { createBench } from './bench.js';
 
@@ -20,7 +22,57 @@ function mat(color, o = {}) {
   });
 }
 
+// Khối bo góc nhẹ: cạnh bắt sáng như vật thật (không còn góc sắc kiểu "hộp")
+function phys(color, o = {}) {
+  return new THREE.MeshPhysicalMaterial({
+    color, roughness: o.r ?? 0.3, metalness: o.m ?? 0,
+    clearcoat: o.cc ?? 0.6, clearcoatRoughness: o.ccr ?? 0.25,
+    transparent: o.opacity !== undefined, opacity: o.opacity ?? 1,
+    emissive: 0x000000,
+  });
+}
+
+// Gộp nhiều khối nhỏ (chân header, linh kiện SMD…) thành 1 mesh cho nhẹ
+function merged(parts, material) {
+  const geos = parts.map(([w, h, d, x, y, z, ry = 0]) => {
+    const g = new THREE.BoxGeometry(w, h, d);
+    if (ry) g.rotateY(ry);
+    g.translate(x, y, z);
+    return g;
+  });
+  const m = new THREE.Mesh(mergeGeometries(geos), material);
+  m.castShadow = true;
+  m.userData.noHull = true; // chi tiết nhỏ: không vẽ viền chọn
+  return m;
+}
+
+// Tấm phẳng bo góc (theo mặt x–z), dày t, đặt mặt trên tại y
+function roundPlate(w, d, t, radius, material) {
+  const s = new THREE.Shape();
+  const x0 = -w / 2, z0 = -d / 2, r = radius;
+  s.moveTo(x0 + r, z0);
+  s.lineTo(x0 + w - r, z0); s.quadraticCurveTo(x0 + w, z0, x0 + w, z0 + r);
+  s.lineTo(x0 + w, z0 + d - r); s.quadraticCurveTo(x0 + w, z0 + d, x0 + w - r, z0 + d);
+  s.lineTo(x0 + r, z0 + d); s.quadraticCurveTo(x0, z0 + d, x0, z0 + d - r);
+  s.lineTo(x0, z0 + r); s.quadraticCurveTo(x0, z0, x0 + r, z0);
+  const geo = new THREE.ExtrudeGeometry(s, { depth: t, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.04, bevelSegments: 2, curveSegments: 8 });
+  geo.rotateX(Math.PI / 2);          // nằm ngang, mặt trên ở y = 0, dày xuống −t
+  geo.translate(0, 0, 0);
+  const m = new THREE.Mesh(geo, material);
+  m.castShadow = m.receiveShadow = true;
+  return m;
+}
+
 function box(w, h, d, material, x = 0, y = 0, z = 0) {
+  const r = Math.min(0.12, Math.min(w, h, d) * 0.22);
+  const geo = r > 0.02 ? new RoundedBoxGeometry(w, h, d, 2, r) : new THREE.BoxGeometry(w, h, d);
+  const m = new THREE.Mesh(geo, material);
+  m.position.set(x, y, z);
+  m.castShadow = m.receiveShadow = true;
+  return m;
+}
+
+function sbox(w, h, d, material, x = 0, y = 0, z = 0) {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
   m.position.set(x, y, z);
   m.castShadow = m.receiveShadow = true;
@@ -38,7 +90,7 @@ function cyl(r, len, material, axis = 'y', x = 0, y = 0, z = 0, seg = 32) {
 
 function edges(mesh, color = '#00e5ff', opacity = 0.55) {
   const l = new THREE.LineSegments(
-    new THREE.EdgesGeometry(mesh.geometry),
+    new THREE.EdgesGeometry(mesh.geometry, 35),
     new THREE.LineBasicMaterial({ color, transparent: true, opacity })
   );
   l.raycast = () => {};
@@ -49,27 +101,43 @@ function edges(mesh, color = '#00e5ff', opacity = 0.55) {
 
 // ---------- Từng linh kiện ----------
 
+// Mica trong 3 mm: bo góc R1, bóng, hơi ngả xanh ở mép
+const ACRYLIC = () => phys('#cfe9ee', { r: 0.06, cc: 1, ccr: 0.04, opacity: 0.5 });
 function plate(w, d, y, z = 0) {
-  const m = box(w, 0.3, d, mat('#bfe6ee', { r: 0.15, m: 0.1, opacity: 0.6 }), 0, y, z);
-  return edges(m, '#0096ad', 0.85);
+  const m = roundPlate(w, d, 0.3, 1.0, ACRYLIC());
+  m.position.set(0, y + 0.15, z);
+  return edges(m, '#5fb3c2', 0.55);
+}
+
+const STANDOFFS = [[-9.2, -9.2], [9.2, -9.2], [-9.2, 7.2], [9.2, 7.2]];
+function screwHead(x, y, z, up = 1) {
+  const g = new THREE.Group();
+  const head = cyl(0.34, 0.2, mat('#1d2027', { r: 0.35, m: 0.85 }), 'y', x, y + up * 0.1, z, 20);
+  g.add(head);
+  g.add(box(0.36, 0.06, 0.1, mat('#08090b', { r: 0.8 }), x, y + up * 0.2, z)); // rãnh lục giác (giả)
+  return g;
 }
 
 function chassisBottom() {
   const g = new THREE.Group();
-  g.add(plate(20, 20, 5));
-  const brass = mat('#c9a54c', { r: 0.3, m: 0.85 });
-  for (const [x, z] of [[-9.2, -9.2], [9.2, -9.2], [-9.2, 7.2], [9.2, 7.2]]) {
-    g.add(cyl(0.28, 5.2, brass, 'y', x, 7.75, z, 12));
+  g.add(plate(19.4, 19.4, 5));
+  const brass = mat('#d1ae5a', { r: 0.28, m: 0.9 });
+  for (const [x, z] of STANDOFFS) {
+    const st = cyl(0.34, 5.2, brass, 'y', x, 7.75, z, 6); // cột đồng lục giác M3
+    st.rotation.y = Math.PI / 6;
+    g.add(st);
+    g.add(screwHead(x, 4.85, z, -1));                      // ốc dưới đáy
   }
   return g;
 }
 
 function chassisTop() {
   const g = new THREE.Group();
-  g.add(plate(20, 18, 10.5, -1));
-  const d = decal('chassis', 20, 18, 'top', { alpha: true });
-  d.position.set(0, 10.66, -1);
+  g.add(plate(19.4, 17.4, 10.5, -0.8));
+  const d = decal('chassis', 19.4, 17.4, 'top', { alpha: true });
+  d.position.set(0, 10.66, -0.8);
   g.add(d);
+  for (const [x, z] of STANDOFFS) g.add(screwHead(x, 10.65, z));
   return g;
 }
 
@@ -78,8 +146,10 @@ function motor(s) {
   const y = 3.25, z = -5;
   const steel = mat('#c4ccd8', { r: 0.25, m: 0.9 });
   const gear = mat('#9aa6b8', { r: 0.35, m: 0.85 });
-  g.add(cyl(1.25, 2.2, gear, 'x', s * 6.2, y, z));            // hộp số
-  g.add(cyl(1.2, 3.8, steel, 'x', s * 3.2, y, z));            // thân động cơ 370
+  g.add(cyl(1.25, 2.2, gear, 'x', s * 6.2, y, z, 48));        // hộp số
+  for (const dx of [5.35, 6.2, 7.05]) g.add(cyl(1.29, 0.12, steel, 'x', s * dx, y, z, 48)); // vòng ghép hộp số
+  for (const [dy, dz] of [[0.75, 0.75], [-0.75, -0.75]]) g.add(cyl(0.16, 0.12, mat('#1d2027', { m: 0.8, r: 0.35 }), 'x', s * 7.62, y + dy, z + dz, 12)); // ốc M3 gá
+  g.add(cyl(1.2, 3.8, steel, 'x', s * 3.2, y, z, 48));        // thân động cơ 370
   const label = new THREE.Mesh(new THREE.CylinderGeometry(1.215, 1.215, 2.2, 40, 1, true), decalMat('motorLabel', { alpha: true }));
   label.rotation.set(s * 0.6, 0, Math.PI / 2);
   label.position.set(s * 3.4, y, z);
@@ -102,23 +172,41 @@ function wheel(s) {
   const pivot = new THREE.Group(); // tâm bánh, để quay khi chạy
   pivot.position.set(s * 8.7, 3.25, -5);
   g.add(pivot);
-  pivot.add(cyl(3.25, 2.6, mat('#1b1d22', { r: 0.95 }), 'x', 0, 0, 0, 48));
-  // gai lốp
-  const tread = mat('#30333b', { r: 0.9 });
-  for (let i = 0; i < 18; i++) {
-    const a = (i / 18) * Math.PI * 2;
-    const t = box(2.5, 0.18, 0.5, tread, 0, Math.cos(a) * 3.22, Math.sin(a) * 3.22);
-    t.rotation.x = -a;
-    pivot.add(t);
+  // lốp cao su: tiện theo biên dạng có vai bo tròn
+  const prof = [[1.9, -1.3], [2.85, -1.3], [3.12, -1.2], [3.25, -0.95], [3.25, 0.95], [3.12, 1.2], [2.85, 1.3], [1.9, 1.3]]
+    .map(([r, y]) => new THREE.Vector2(r, y));
+  const tire = new THREE.Mesh(new THREE.LatheGeometry(prof, 72), mat('#1a1c20', { r: 0.92 }));
+  tire.geometry.computeVertexNormals();
+  tire.rotation.z = Math.PI / 2;
+  tire.castShadow = tire.receiveShadow = true;
+  pivot.add(tire);
+  // gai lốp chữ V
+  const lugs = [];
+  for (let i = 0; i < 26; i++) {
+    const a = (i / 26) * Math.PI * 2;
+    for (const dx of [-0.52, 0.52]) {
+      const g2 = new THREE.BoxGeometry(0.95, 0.14, 0.38);
+      g2.rotateY(dx < 0 ? 0.4 : -0.4);
+      g2.translate(dx, 3.27, 0);
+      g2.rotateX(a);
+      lugs.push(g2);
+    }
   }
-  pivot.add(cyl(1.9, 2.7, mat('#ef2c48', { r: 0.35, m: 0.3 }), 'x', 0, 0, 0, 32)); // vành đỏ
-  for (let i = 0; i < 3; i++) { // nan vành để thấy bánh quay
-    const sp = box(2.75, 0.35, 3.6, mat('#ffffff', { r: 0.4 }), 0, 0, 0);
-    sp.rotation.x = (i / 3) * Math.PI;
-    sp.scale.set(1, 1, 1);
+  const tread = new THREE.Mesh(mergeGeometries(lugs), mat('#22252b', { r: 0.9 }));
+  tread.castShadow = true;
+  tread.userData.noHull = true;
+  pivot.add(tread);
+  const rimMat = mat('#ef2c48', { r: 0.32, m: 0.35 });
+  pivot.add(cyl(1.92, 2.5, rimMat, 'x', 0, 0, 0, 48));                            // vành
+  pivot.add(cyl(1.72, 0.06, mat('#3a0c14', { r: 0.6 }), 'x', s * 1.27, 0, 0, 40)); // lòng vành tối
+  for (let i = 0; i < 5; i++) {                                                     // 5 nan
+    const sp = new THREE.Group();
+    sp.rotation.x = (i / 5) * Math.PI * 2;
+    sp.add(box(0.22, 1.25, 0.42, rimMat, s * 1.3, 1.05, 0));
     pivot.add(sp);
   }
-  pivot.add(cyl(0.7, 2.85, mat('#e7ecf3', { r: 0.25, m: 0.9 }), 'x', 0, 0, 0, 20)); // khớp nối
+  pivot.add(cyl(0.62, 0.3, mat('#e7ecf3', { r: 0.22, m: 0.95 }), 'x', s * 1.38, 0, 0, 24)); // moay-ơ
+  pivot.add(cyl(0.26, 0.12, mat('#1d2027', { r: 0.35, m: 0.8 }), 'x', s * 1.58, 0, 0, 6)); // ốc lục giác
   g.userData.pivot = pivot;
   return g;
 }
@@ -175,8 +263,8 @@ function tcrt(s) {
 function hcsr04(s) {
   const g = new THREE.Group();
   const h = new THREE.Group();
-  h.position.set(s * 5, 12, 7.2);
-  h.rotation.y = s * 0.18;
+  h.position.set(s * 5, 11.9, 8.2);
+  h.rotation.y = s * 0.1;
   h.add(box(4.5, 2.0, 0.15, mat('#1e56c8', { r: 0.45 }), 0, 0, 0));
   const hd = decal('hcsr04', 4.5, 2.0, 'front');
   hd.position.set(0, 0, 0.08);
@@ -210,6 +298,10 @@ function nano() {
   chip.rotation.y = Math.PI / 4;
   g.add(chip);
   g.add(box(0.8, 0.4, 0.9, mat('#d7dde6', { m: 0.9, r: 0.25 }), x, y + 1.7, z - 2.05)); // mini USB
+  const pins = [];
+  for (const px of [-0.75, 0.75]) for (let i = 0; i < 15; i++) pins.push([0.09, 0.22, 0.09, x + px, y + 1.6, z - 1.78 + i * 0.254]);
+  g.add(merged(pins, mat('#e2b85a', { m: 1, r: 0.25 })));
+  g.add(merged([[0.25, 0.1, 0.35, x - 0.45, y + 1.56, z + 1.4], [0.25, 0.1, 0.35, x + 0.45, y + 1.56, z + 1.4], [0.35, 0.1, 0.2, x - 0.4, y + 1.56, z - 0.9]], mat('#26282e', { r: 0.5 }))); // linh kiện dán
   g.add(box(0.3, 0.12, 0.3, mat('#00e5ff', { emissive: '#00e5ff', ei: 1.2 }), x + 0.45, y + 1.58, z - 1.1)); // LED
   return g;
 }
@@ -233,6 +325,11 @@ function l298n() {
   g.add(box(0.8, 1.0, 1.0, term, x - 1.75, y + 0.8, z + 0.6));  // OUT1/2
   g.add(box(0.8, 1.0, 1.0, term, x + 1.75, y + 0.8, z + 0.6));  // OUT3/4
   g.add(box(1.8, 0.6, 0.25, mat('#111'), x + 0.9, y + 0.6, z - 2.0)); // header IN
+  const screws = [];
+  for (const i of [-0.5, 0, 0.5]) screws.push([0.32, 0.06, 0.32, x + i, y + 1.31, z + 1.75]);
+  for (const sx of [-1, 1]) for (const i of [-0.25, 0.25]) screws.push([0.32, 0.06, 0.32, x + sx * 1.75, y + 1.31, z + 0.6 + i]);
+  g.add(merged(screws, mat('#cfd6df', { m: 0.95, r: 0.3 })));
+  for (const [cx, cz] of [[-1.85, -1.85], [1.85, -1.85], [-1.85, 1.85], [1.85, 1.85]]) g.add(screwHead(x + cx, y + 0.32, z + cz));
   return g;
 }
 
@@ -275,9 +372,12 @@ function lm2596() {
 
 function powerSwitch() {
   const g = new THREE.Group();
-  const x = 6.5, y = 10.65, z = -8.2;
-  g.add(box(1.6, 1.1, 2.2, mat('#121419', { r: 0.6 }), x, y + 0.7, z));
-  const rocker = box(1.2, 0.5, 1.6, mat('#ff2e4d', { r: 0.4, emissive: '#ff2e4d', ei: 0.15 }), x, y + 1.4, z);
+  const x = 6.5, y = 10.65, z = -7.6;
+  const gold = mat('#d9a441', { m: 0.85, r: 0.3 });
+  for (const dz of [-0.55, 0.55]) g.add(box(0.15, 1.1, 0.45, gold, x, y + 0.6, z + dz)); // chân hàn
+  g.add(box(1.5, 2.6, 2.0, mat('#121419', { r: 0.6 }), x, y + 2.45, z));               // thân
+  g.add(box(1.9, 0.16, 2.4, mat('#17191e', { r: 0.45 }), x, SHELL_TOP + 0.08, z));     // viền mặt
+  const rocker = box(1.2, 0.45, 1.7, mat('#ff2e4d', { r: 0.4, emissive: '#ff2e4d', ei: 0.15 }), x, SHELL_TOP + 0.35, z);
   rocker.rotation.x = 0.18;
   g.add(rocker);
   return g;
@@ -285,13 +385,156 @@ function powerSwitch() {
 
 function startButton() {
   const g = new THREE.Group();
-  const x = -6.5, y = 10.65, z = -8.2;
+  const x = -6.5, y = 10.65, z = -7.6;
   g.add(box(2.4, 0.15, 2.4, mat('#1f3e8c', { r: 0.5 }), x, y + 0.25, z));          // mạch nhỏ
-  g.add(box(1.6, 0.6, 1.6, mat('#16181d', { r: 0.6 }), x, y + 0.6, z));             // đế nút
-  const cap = cyl(0.62, 0.7, mat('#ef2c48', { r: 0.35, emissive: '#ef2c48', ei: 0.15 }), 'y', x, y + 1.2, z, 28);
+  g.add(cyl(0.72, SHELL_TOP - y - 0.3, mat('#16181d', { r: 0.6 }), 'y', x, (y + 0.3 + SHELL_TOP) / 2, z, 28)); // thân nút gắn vỏ
+  g.add(cyl(0.95, 0.15, mat('#dfe5ec', { r: 0.2, m: 0.95 }), 'y', x, SHELL_TOP + 0.075, z, 36));               // vành inox
+  const cap = cyl(0.68, 0.5, mat('#ef2c48', { r: 0.3, emissive: '#ef2c48', ei: 0.15 }), 'y', x, CAP_UP, z, 32);
   g.add(cap);
   g.userData.cap = cap;
   g.add(box(0.3, 0.12, 0.3, mat('#00c2dd', { emissive: '#00c2dd', ei: 0.9 }), x + 0.8, y + 0.4, z + 0.8)); // LED
+  return g;
+}
+
+// ---------- Vỏ kín ----------
+// Vỏ ngoài 20×20 cm: nắp trên có lỗ cho công tắc + nút START, mặt trước tối có 2 "mắt"
+// HC-SR04, hai hông khoét hốc bánh. Mở ra (nhấc lên + nghiêng) khi tháo rời hoặc chọn linh kiện.
+const SHELL_TOP = 14.4, SHELL_T = 0.28, DECK = 5.3;
+const CAP_UP = SHELL_TOP + 0.4;
+const FRONT_H = 12.95, CHAMFER_Z = 6.2, REAR_H = 13.2, REAR_Z = -8.8;
+const EYES = [-6.42, -3.84, 3.84, 6.42];
+
+function extrude(shape, depth, material) {
+  const geo = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.04, bevelSegments: 2, curveSegments: 24 });
+  const m = new THREE.Mesh(geo, material);
+  m.castShadow = m.receiveShadow = true;
+  return m;
+}
+
+function logoTexture() {
+  const c = document.createElement('canvas');
+  c.width = 1024; c.height = 256;
+  const g = c.getContext('2d');
+  g.font = '600 150px Lexend, "Nunito", system-ui, sans-serif';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillStyle = 'rgba(20,22,28,0.82)';
+  g.fillText('SUMO', 400, 132);
+  g.fillStyle = '#ff2e4d';
+  g.fillText('3D', 760, 132);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
+
+function shell() {
+  const g = new THREE.Group();
+  const body = phys('#f4f5f7', { r: 0.34, cc: 0.7, ccr: 0.18 });   // nhựa trắng sơn bóng
+  const dark = phys('#1a1d23', { r: 0.28, cc: 1, ccr: 0.08 });     // mặt trước kính khói
+  const red = mat('#ff2e4d', { r: 0.4, m: 0.1 });
+  const inner = 10 - SHELL_T;
+
+  // hai hông (khoét hốc bánh)
+  const a0 = Math.asin((DECK - 3.25) / 3.9);
+  const dz = 3.9 * Math.cos(a0);
+  for (const sx of [-1, 1]) {
+    const sh = new THREE.Shape();
+    sh.moveTo(10, DECK);
+    sh.lineTo(10, FRONT_H);
+    sh.lineTo(CHAMFER_Z, SHELL_TOP);
+    sh.lineTo(REAR_Z, SHELL_TOP);
+    sh.lineTo(-10, REAR_H);
+    sh.lineTo(-10, DECK);
+    sh.lineTo(-5 - dz, DECK);
+    sh.absarc(-5, 3.25, 3.9, Math.PI - a0, a0, true);
+    sh.lineTo(10, DECK);
+    const m = extrude(sh, SHELL_T, body);
+    m.rotation.y = -Math.PI / 2;
+    m.position.x = sx > 0 ? 10 : -inner;
+    g.add(m);
+    // viền cyan mảnh + nẹp đỏ quanh hốc bánh
+    g.add(box(0.05, 0.12, 14.6, mat('#00c2dd', { emissive: '#00e5ff', ei: 0.5 }), sx * 10.03, 12.75, -1.4));
+    const arch = new THREE.Mesh(new THREE.TorusGeometry(3.95, 0.09, 8, 40, Math.PI - 2 * a0), red);
+    arch.rotation.set(0, sx * Math.PI / 2, a0);
+    arch.position.set(sx * 10.02, 3.25, -5);
+    g.add(arch);
+  }
+
+  // nắp trên có lỗ
+  const top = new THREE.Shape();
+  top.moveTo(-inner, REAR_Z); top.lineTo(inner, REAR_Z); top.lineTo(inner, CHAMFER_Z); top.lineTo(-inner, CHAMFER_Z); top.lineTo(-inner, REAR_Z);
+  const hb = new THREE.Path(); hb.absarc(-6.5, -7.6, 0.8, 0, Math.PI * 2, true); top.holes.push(hb);
+  const hs = new THREE.Path(); hs.moveTo(5.72, -8.65); hs.lineTo(5.72, -6.55); hs.lineTo(7.28, -6.55); hs.lineTo(7.28, -8.65); hs.lineTo(5.72, -8.65); top.holes.push(hs);
+  const tm = extrude(top, SHELL_T, body);
+  tm.rotation.x = Math.PI / 2;
+  tm.position.y = SHELL_TOP;
+  g.add(tm);
+
+  // mặt vát trước / sau: tấm nối từ (z1,y1) tới (z2,y2), dày vào trong
+  const bevelPanel = (z1, y1, z2, y2, material) => {
+    const dz = z2 - z1, dy = y2 - y1, len = Math.hypot(dz, dy);
+    const phi = Math.atan2(-dy, dz);
+    const m = box(inner * 2, SHELL_T, len + 0.06, material);
+    m.rotation.x = phi;
+    m.position.set(0, (y1 + y2) / 2 - Math.cos(phi) * SHELL_T / 2, (z1 + z2) / 2 - Math.sin(phi) * SHELL_T / 2);
+    return m;
+  };
+  g.add(bevelPanel(CHAMFER_Z, SHELL_TOP, 10, FRONT_H, body));
+  g.add(bevelPanel(-10, REAR_H, REAR_Z, SHELL_TOP, body));
+
+  // mặt trước tối, 4 lỗ cho mắt siêu âm
+  const fr = new THREE.Shape();
+  fr.moveTo(-inner, DECK); fr.lineTo(inner, DECK); fr.lineTo(inner, FRONT_H); fr.lineTo(-inner, FRONT_H); fr.lineTo(-inner, DECK);
+  for (const ex of EYES) { const h = new THREE.Path(); h.absarc(ex, 11.9, 0.84, 0, Math.PI * 2, true); fr.holes.push(h); }
+  const fm = extrude(fr, SHELL_T, dark);
+  fm.position.z = inner;
+  g.add(fm);
+  for (const ex of EYES) {                                                     // vành mắt
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.9, 0.07, 10, 36), mat('#dfe5ec', { r: 0.2, m: 0.95 }));
+    ring.position.set(ex, 11.9, 10.04);
+    g.add(ring);
+  }
+  g.add(box(inner * 2, 0.7, 0.1, red, 0, DECK + 0.45, 10.04));                 // dải đỏ cản trước
+  // khe tản nhiệt hai bên mặt trước
+  g.add(merged(Array.from({ length: 5 }, (_, i) => [3.2, 0.12, 0.06, 0, 7.2 + i * 0.45, 10.02]), mat('#0d0f12', { r: 0.7 })));
+
+  // mặt sau
+  g.add(box(inner * 2, REAR_H - DECK, SHELL_T, body, 0, (DECK + REAR_H) / 2, -inner - SHELL_T / 2));
+  g.add(merged(Array.from({ length: 6 }, (_, i) => [0.14, 3.2, 0.06, -3.75 + i * 1.5, 9.4, -10.03]), mat('#2a2e36', { r: 0.7 }))); // khe gió sau
+
+  // ốc nắp + logo
+  for (const [x, z] of [[-9.1, -8.25], [9.1, -8.25], [-9.1, 5.6], [9.1, 5.6]]) g.add(screwHead(x, SHELL_TOP, z));
+  const logo = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 1.8), new THREE.MeshStandardMaterial({ map: logoTexture(), transparent: true, roughness: 0.5 }));
+  logo.rotation.x = -Math.PI / 2;
+  logo.position.set(0, SHELL_TOP + 0.012, -1.6);
+  g.add(logo);
+  return g;
+}
+
+// ---------- Dây nối (ẩn khi tháo rời) ----------
+function wires() {
+  const g = new THREE.Group();
+  const tube = (pts, color, r = 0.09) => {
+    const curve = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)), false, 'catmullrom', 0.4);
+    const m = new THREE.Mesh(new THREE.TubeGeometry(curve, 64, r, 8), mat(color, { r: 0.45 }));
+    m.castShadow = true;
+    g.add(m);
+  };
+  // động cơ → L298N OUT
+  for (const s of [-1, 1]) {
+    for (const [o, col] of [[0.22, '#e8283f'], [-0.22, '#1b1d22']]) {
+      tube([[s * 0.85, 3.25 + o * 2, -5], [s * 1.3, 4.2, -6.6 + o], [s * 1.8, 6.5, -7.8 + o], [s * 2.4, 9.6, -7.9 + o], [s * 2.9, 11.2, -6.0 + o], [s * 2.25, 11.45, -4.4 + o]], col);
+    }
+  }
+  // pin → công tắc
+  tube([[-6.9, 5.6, 1.15], [-8.4, 6.6, -1.5], [-8.6, 9.4, -7.5], [-7.8, 11.0, -9.0], [0, 11.1, -9.1], [5.6, 11.2, -8.3], [6.5, 11.3, -7.4]], '#e8283f', 0.12);
+  tube([[-6.9, 5.2, 0.45], [-8.1, 6.0, -1.8], [-8.2, 9.2, -6.2], [-6.0, 11.0, -6.4], [-1.4, 11.1, -3.2]], '#1b1d22', 0.12);
+  // HC-SR04 → Nano (dây bus 4 màu)
+  const bus = ['#e8283f', '#ffc23c', '#00b8d4', '#1b1d22'];
+  for (const s of [-1, 1]) bus.forEach((col, i) => {
+    const o = (i - 1.5) * 0.2;
+    tube([[s * 5 + o, 10.9, 7.9], [s * 4.2 + o, 11.0, 6.6], [s * 2.2, 11.6 + i * 0.05, 5.8], [s * 1.05, 12.1, 4.6 + o]], col, 0.06);
+  });
   return g;
 }
 
@@ -346,7 +589,7 @@ export function createRobot() {
     }
     const meshes = [];
     p.group.traverse((o) => {
-      if (o.isMesh && !o.userData.isEdge && o.geometry.type !== 'PlaneGeometry') meshes.push(o);
+      if (o.isMesh && !o.userData.isEdge && !o.userData.noHull && o.geometry.type !== 'PlaneGeometry') meshes.push(o);
     });
     for (const o of meshes) {
       if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
@@ -364,6 +607,41 @@ export function createRobot() {
   root.traverse((o) => {
     if (o.isMesh && hullMats[o.userData.partId] === o.material) (hullsById[o.userData.partId] ||= []).push(o);
   });
+
+  // Vỏ và dây: không thuộc linh kiện nào, không bắt chuột, tự mờ / mở theo trạng thái
+  const shellG = shell();
+  const wireG = wires();
+  const shellPivot = new THREE.Group();
+  shellPivot.position.set(0, DECK, -10); // bản lề sau: nắp lật lên như capo
+  shellG.position.set(0, -DECK, 10);
+  shellPivot.add(shellG);
+  root.add(shellPivot, wireG);
+  const fadeMats = (grp) => {
+    const list = [];
+    grp.traverse((o) => {
+      o.raycast = () => {};
+      if (o.material && !list.includes(o.material)) {
+        o.material.userData.baseOpacity = o.material.opacity;
+        list.push(o.material);
+      }
+    });
+    return list;
+  };
+  const shellMats = fadeMats(shellG);
+  const wireMats = fadeMats(wireG);
+  const setFade = (list, grp, f) => {
+    grp.visible = f > 0.01;
+    for (const m of list) {
+      const op = m.userData.baseOpacity * f;
+      const tr = op < 0.999 || m.userData.baseOpacity < 1;
+      if (tr !== m.transparent) { m.transparent = tr; m.needsUpdate = true; }
+      m.opacity = op;
+      m.depthWrite = op > 0.5;
+    }
+    grp.traverse((o) => { if (o.isMesh) o.castShadow = f > 0.5; });
+  };
+  let shellT = 0;      // 0 = đóng kín, 1 = đã tách
+  let shellForce = null;
 
   const state = {}; // id -> { dim, glow }
   for (const p of pieces) state[p.id] = { dim: 0, glow: 0 };
@@ -387,9 +665,12 @@ export function createRobot() {
 
     // quay bánh (rad) và nhấn nút START
     spinWheels(dl, dr) { wheels[0].rotation.x += dl; wheels[1].rotation.x += dr; },
-    pressButton(down) { btn.userData.cap.position.y = 10.65 + (down ? 0.95 : 1.2); },
+    pressButton(down) { btn.userData.cap.position.y = down ? CAP_UP - 0.2 : CAP_UP; },
 
     setFocus(ids) { focus = ids && ids.length ? ids : null; },
+    // ép vỏ đóng (0) / mở (1); null = tự động theo tháo rời + chọn
+    setShell(v) { shellForce = v; },
+    getShell: () => shellT,
     setHover(id) { hover = id; },
 
     // gọi mỗi khung hình
@@ -403,6 +684,17 @@ export function createRobot() {
         s.dim += (tDim - s.dim) * k;
         s.glow += (tGlow - s.glow) * k;
       }
+      // vỏ: mở theo mức tháo rời (cuộn trang kéo theo) hoặc khi đang chọn linh kiện
+      const goal = shellForce ?? Math.max(THREE.MathUtils.smoothstep(explodeT, 0.0, 0.28), focus ? 1 : 0);
+      shellT += (goal - shellT) * (1 - Math.pow(0.004, dt));
+      if (Math.abs(goal - shellT) < 1e-4) shellT = goal;
+      const se = ease(shellT);
+      shellPivot.rotation.x = -0.62 * se;
+      shellPivot.position.y = DECK + 16 * se;
+      shellPivot.position.z = -10 - 6 * se;
+      setFade(shellMats, shellG, 1 - THREE.MathUtils.smoothstep(shellT, 0.45, 1) * 0.94);
+      setFade(wireMats, wireG, 1 - THREE.MathUtils.smoothstep(explodeT, 0.02, 0.15));
+
       const pulse = 0.75 + 0.25 * Math.sin(time * 4);
       for (const { m, id, edge } of mats) {
         const s = state[id];
@@ -462,7 +754,7 @@ export function createRobot() {
 
 // ---------- Cảnh dùng chung ----------
 
-export function createStage(canvas, { ring = true, bench = false, fog = '#f7f2e9' } = {}) {
+export function createStage(canvas, { ring = true, bench = false, fog = '#f7f2e9', minimal = false } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.setClearColor(0x000000, 0); // trong suốt để thấy nền lưới CSS
@@ -480,7 +772,7 @@ export function createStage(canvas, { ring = true, bench = false, fog = '#f7f2e9
   const camera = new THREE.PerspectiveCamera(38, 1, 0.5, 600);
   camera.position.set(38, 30, 42);
 
-  scene.add(new THREE.HemisphereLight('#ffffff', '#e6d9c3', 1.0));
+  scene.add(new THREE.HemisphereLight('#ffffff', minimal ? '#dde1e6' : '#e6d9c3', 1.0));
   const key = new THREE.DirectionalLight('#fff6ea', 2.4);
   key.position.set(25, 50, 30);
   key.castShadow = true;
@@ -489,10 +781,10 @@ export function createStage(canvas, { ring = true, bench = false, fog = '#f7f2e9
   key.shadow.bias = -0.0005;
   key.shadow.radius = 5;
   scene.add(key);
-  const rimC = new THREE.PointLight('#00c2dd', 500, 120, 1.6);
+  const rimC = new THREE.PointLight('#00c2dd', minimal ? 160 : 500, 120, 1.6);
   rimC.position.set(-30, 18, -25);
   scene.add(rimC);
-  const rimR = new THREE.PointLight('#ef2c48', 380, 120, 1.6);
+  const rimR = new THREE.PointLight('#ef2c48', minimal ? 110 : 380, 120, 1.6);
   rimR.position.set(30, 10, -30);
   scene.add(rimR);
 
@@ -501,7 +793,7 @@ export function createStage(canvas, { ring = true, bench = false, fog = '#f7f2e9
   if (bench) {
     floor.add(createBench()); // bàn gỗ + thảm cắt + đồ nghề
   } else {
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), new THREE.ShadowMaterial({ opacity: 0.16 }));
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), new THREE.ShadowMaterial({ opacity: minimal ? 0.2 : 0.16 }));
     ground.rotation.x = -Math.PI / 2;
     ground.position.y = -0.61;
     ground.receiveShadow = true;

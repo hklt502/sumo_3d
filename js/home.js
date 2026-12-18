@@ -12,7 +12,7 @@ function photoHTML(ids) {
   if (!ph.length) return '';
   const imgs = ph.map((p) => `<img src="assets/photos/real/${p.src}" alt="${p.alt}" width="800" height="450" loading="lazy" decoding="async">`).join('');
   const credit = ph.map((p) => `<a href="${p.url}" target="_blank" rel="noopener">${p.by}</a> · <a href="${p.lic[1]}" target="_blank" rel="noopener license">${p.lic[0]}</a>`).join(' &nbsp;|&nbsp; ');
-  return `<figure class="photo n${ph.length}"><div class="imgs">${imgs}<span class="ph-tag">Ảnh thật</span></div><figcaption>Ảnh: ${credit} · đã cắt</figcaption></figure>`;
+  return `<figure class="photo n${ph.length}"><div class="imgs">${imgs}</div><figcaption>Ảnh: ${credit} · đã cắt</figcaption></figure>`;
 }
 
 // ---------- Dựng các chương từ dữ liệu ----------
@@ -24,17 +24,15 @@ STORY.forEach((ch, i) => {
   const parts = ch.ids.map((id) => PART_BY_ID[id]);
   const lead = parts[0];
   const specs = lead.specs.slice(0, 3);
-  const tagCls = { Nguồn: 'amber', 'Truyền động': 'red', 'Điều khiển': 'red' }[lead.tag] || '';
+  sec.id = 'c' + (i + 1);
   sec.innerHTML = `
     <article class="card">
-      <span class="num">${String(i + 1).padStart(2, '0')} / ${String(STORY.length).padStart(2, '0')}</span>
-      <span class="tag ${tagCls}">${lead.tag}</span>
-      ${photoHTML(ch.ids)}
+      <span class="num">${String(i + 1).padStart(2, '0')}</span>
       <h2>${ch.title}</h2>
       <p>${ch.text}</p>
-      ${parts.length > 1 ? `<div class="parts">${parts.map((p) => `<span style="color:${p.color};border-color:${p.color}55">${p.name} ×${p.qty}</span>`).join('')}</div>` : ''}
+      ${photoHTML(ch.ids)}
       <ul class="specs">${specs.map(([k, v]) => `<li><span>${k}</span><b>${v}</b></li>`).join('')}</ul>
-      <a class="mini-cta" href="sim.html#${lead.id}">Xem trong mô phỏng <span aria-hidden="true">→</span></a>
+      <a class="more" href="sim.html#${lead.id}">Xem mô phỏng <span aria-hidden="true">⟶</span></a>
     </article>`;
   main.insertBefore(sec, finalSec);
 });
@@ -43,7 +41,8 @@ const sections = [...main.querySelectorAll('section')];
 
 // ---------- Cảnh 3D ----------
 const canvas = document.getElementById('bg');
-const { renderer, scene, camera } = createStage(canvas, { ring: false, bench: true, fog: '#22201d' });
+const halo = document.getElementById('halo');
+const { renderer, scene, camera } = createStage(canvas, { ring: false, bench: false, fog: '#f3f4f6', minimal: true });
 const robot = createRobot();
 scene.add(robot.root);
 loadPhotos(); // ảnh chụp thật (nếu có) thay cho bề mặt vẽ sẵn
@@ -61,7 +60,7 @@ const VIEWS = [
 ];
 
 const keys = [];
-keys.push({ az: deg(40), el: deg(22), dist: 92, target: new THREE.Vector3(0, 3, 0), explode: 0, shift: 0.2, ids: null });
+keys.push({ az: deg(40), el: deg(20), dist: 100, target: new THREE.Vector3(0, 4, 0), explode: 0, shift: 0.03, ids: null });
 STORY.forEach((ch, i) => {
   const b = robot.boundsAt(ch.ids, EXPLODE);
   const c = b.getCenter(new THREE.Vector3());
@@ -69,7 +68,7 @@ STORY.forEach((ch, i) => {
   const [az, el, k] = VIEWS[i];
   keys.push({ az: deg(az), el: deg(el), dist: Math.max(40, r * 3.6) * k, target: c, explode: EXPLODE, shift: i % 2 ? -0.2 : 0.2, ids: ch.ids });
 });
-keys.push({ az: deg(-25 + 360), el: deg(22), dist: 112, target: new THREE.Vector3(0, -4, 0), explode: 0, shift: 0, ids: null });
+keys.push({ az: deg(-25 + 360), el: deg(20), dist: 100, target: new THREE.Vector3(0, 4, 0), explode: 0, shift: 0.03, ids: null });
 
 // ---------- Cuộn ----------
 let scrollF = 0;
@@ -161,6 +160,9 @@ function frame() {
   cur.explode += (goal.explode - cur.explode) * k;
   cur.shift += (goal.shift - cur.shift) * k;
 
+  halo.style.opacity = Math.max(heroW, finW).toFixed(3);
+  halo.style.transform = `translate(-50%, -50%) scale(${(0.9 + 0.1 * Math.max(heroW, finW)).toFixed(3)})`;
+
   robot.setExplode(cur.explode);
   const near = Math.round(scrollF);
   robot.setFocus(Math.abs(scrollF - near) < 0.38 ? keys[near].ids : null);
@@ -176,7 +178,7 @@ function frame() {
 
   // dời khung hình để robot nằm cạnh thẻ chữ (mobile: robot nằm trên)
   const w = canvas.clientWidth, h = canvas.clientHeight;
-  if (w < 720) camera.setViewOffset(w, h, 0, h * 0.2, w, h);
+  if (w < 720) camera.setViewOffset(w, h, 0, h * (0.2 - 0.26 * heroW - 0.2 * finW), w, h);
   else camera.setViewOffset(w, h, -cur.shift * w, 0, w, h);
 
   renderer.render(scene, camera);
